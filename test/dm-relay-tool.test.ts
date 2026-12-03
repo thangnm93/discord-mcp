@@ -114,6 +114,25 @@ test("with the relay on, the DM names its sender and the link is saved", async (
   assert.equal(saved.links[SENT_ID].peer, SENDER);
 });
 
+test("with DISCORD_ALLOWED_GUILDS set, a relay_to outside every allowed guild is refused before the DM goes out", async () => {
+  process.env.DISCORD_DM_RELAY = "true";
+  process.env.DISCORD_ALLOWED_GUILDS = "333333333333333333";
+  try {
+    const sent = stubUser();
+    const take = mock.method(dmRelayLimiter(), "take");
+    await assert.rejects(
+      sendDm()({ user_id: RECIPIENT, content: "hi", relay_to: SENDER }),
+      new RegExp(
+        `^Error: User ${SENDER} is not a member of any guild in the DISCORD_ALLOWED_GUILDS allow-list\\.$`,
+      ),
+    );
+    assert.equal(sent.length, 0);
+    assert.equal(take.mock.callCount(), 0, "a refused sender spends no rate-limit slot");
+  } finally {
+    delete process.env.DISCORD_ALLOWED_GUILDS;
+  }
+});
+
 test("content that no longer fits with the relay header is refused with the overflow", async () => {
   process.env.DISCORD_DM_RELAY = "true";
   const sent = stubUser();

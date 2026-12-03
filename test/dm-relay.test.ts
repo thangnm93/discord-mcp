@@ -402,6 +402,28 @@ test("attachments travel as files, and as links over several messages when the u
   assert.equal(fallback.recorded[0].ids.length, fallback.sent.length, "every part is recorded");
 });
 
+test("when the link fallback fails midway, the parts already sent are still recorded", async () => {
+  const errors = mock.method(console, "error", () => {});
+  const many = Array.from({ length: 30 }, (_, i) => ({
+    url: `https://cdn.discordapp.com/attachments/1/2/${"f".repeat(80)}${i}.png`,
+    name: `${i}.png`,
+  }));
+  const partial = fakeDeps({ kind: "peer", peer: SENDER });
+  const send = partial.deps.sendDm;
+  let calls = 0;
+  partial.deps.sendDm = async (userId, options) => {
+    if (options.files) throw new Error("Request entity too large");
+    if (++calls === 2) throw new Error("connect ECONNRESET");
+    return send(userId, options);
+  };
+  const { message, calls: replies } = fakeMessage({ content: "here", attachments: many });
+  await handleRelayDm(message, partial.deps);
+  assert.equal(partial.sent.length, 1, "the first link part went out before the failure");
+  assert.deepEqual(partial.recorded, [{ ids: ["900"], owner: SENDER, peer: RECIPIENT }]);
+  assert.match(replies.replies[0], /could not deliver/);
+  assert.ok(errors.mock.callCount() >= 1);
+});
+
 test("a long answer is split, and every part is recorded", async () => {
   const { deps, sent, recorded } = fakeDeps({ kind: "peer", peer: SENDER });
   await handleRelayDm(fakeMessage({ content: "y".repeat(3500) }).message, deps);

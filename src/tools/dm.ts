@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { discord, fetchDmRecipient } from "../client.js";
+import { assertDmRecipientAllowed, discord, fetchDmRecipient } from "../client.js";
 import { buildEmbed, embedContent, embedFieldsShape } from "../embeds.js";
 import { currentCaller } from "../caller.js";
 import { dmRelayLimiter, dmRelayStore, relayHeader } from "../dmRelay.js";
@@ -23,9 +23,11 @@ const userId = snowflake.describe("Discord user ID (snowflake) of the DM recipie
 /**
  * Checks that the caller may send a DM for `relayTo`. When a gateway names callers
  * (DISCORD_DM_RELAY_CALLER_HEADER or DISCORD_DM_RELAY_CALLER_META), relay_to must be that
- * person; otherwise relay_to is taken on trust. Either way, one sender gets a bounded number per window.
+ * person; otherwise relay_to is taken on trust. Either way, one sender gets a bounded number per window,
+ * and with DISCORD_ALLOWED_GUILDS set, the sender must be a member of a listed server: the
+ * relay will DM them the answers.
  */
-function authorizeRelay(relayTo: string): void {
+async function authorizeRelay(relayTo: string): Promise<void> {
   if (!dmRelayEnabled())
     throw new Error(
       "relay_to needs the DM relay, which is off on this server. Start it with DISCORD_DM_RELAY=true, or send without relay_to.",
@@ -42,6 +44,7 @@ function authorizeRelay(relayTo: string): void {
         `relay_to must be your own Discord user ID (${caller}): a DM cannot be sent on behalf of someone else.`,
       );
   }
+  await assertDmRecipientAllowed(relayTo);
   const slot = dmRelayLimiter().take(relayTo);
   if (!slot.ok)
     throw new Error(
@@ -92,7 +95,7 @@ const tools = [
           `The DM is ${text.length} characters with the relay header; Discord accepts ${MAX_DM_CONTENT}. Shorten content by ${text.length - MAX_DM_CONTENT}.`,
         );
       if (relay_to) {
-        authorizeRelay(relay_to);
+        await authorizeRelay(relay_to);
         // Before sending: a DM whose link cannot be saved would get answers nobody receives.
         await dmRelayStore().ready();
       }

@@ -1,5 +1,5 @@
 import { DiscordAPIError, Events, type Message, type MessageCreateOptions } from "discord.js";
-import { discord, ensureConnected } from "./client.js";
+import { discord, ensureConnected, fetchDmRecipient } from "./client.js";
 import { RelayRateLimiter, RelayStore, dmRelayStorePath, type RelayRoute } from "./dmRelayStore.js";
 
 /**
@@ -131,7 +131,7 @@ export async function handleRelayDm(message: IncomingDm, deps: RelayDeps): Promi
   try {
     for (const [i, content] of chunks.entries()) {
       const last = i === chunks.length - 1;
-      sent.push(...(await sendChunk(deps, route.peer, content, last ? files : [])));
+      await sendChunk(deps, route.peer, content, last ? files : [], sent);
     }
   } catch (err) {
     console.error(`DM relay could not deliver to ${route.peer}: ${(err as Error).message}`);
@@ -172,29 +172,32 @@ async function notify(message: IncomingDm, deps: RelayDeps, content: string): Pr
 
 /**
  * Sends a chunk with its files. When Discord refuses the upload, sends their links
- * instead, over as many messages as they need. Returns the ids of the messages sent.
+ * instead, over as many messages as they need. Each message is pushed to `sent` as soon
+ * as it is out, so the parts sent before a failure are still recorded as relayed.
  */
 async function sendChunk(
   deps: RelayDeps,
   userId: string,
   content: string,
   files: { attachment: string; name: string }[],
-): Promise<string[]> {
-  if (!files.length) return [await deps.sendDm(userId, { content, allowedMentions: NO_PINGS })];
+  sent: string[],
+): Promise<void> {
+  if (!files.length) {
+    sent.push(await deps.sendDm(userId, { content, allowedMentions: NO_PINGS }));
+    return;
+  }
   try {
-    return [await deps.sendDm(userId, { content, files, allowedMentions: NO_PINGS })];
+    sent.push(await deps.sendDm(userId, { content, files, allowedMentions: NO_PINGS }));
   } catch {
     const links = files.map((f) => f.attachment).join("\n");
-    const ids: string[] = [];
     for (const part of splitContent(`${content}\n${links}`))
-      ids.push(await deps.sendDm(userId, { content: part, allowedMentions: NO_PINGS }));
-    return ids;
+      sent.push(await deps.sendDm(userId, { content: part, allowedMentions: NO_PINGS }));
   }
 }
 
-/** Sends through the live client. */
+/** Sends through the live client, to a member of an allowed guild when DISCORD_ALLOWED_GUILDS is set. */
 async function sendDm(userId: string, options: MessageCreateOptions): Promise<string> {
-  const user = await discord.users.fetch(userId);
+  const user = await fetchDmRecipient(userId);
   return (await user.send(options)).id;
 }
 
