@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.9.2] - 2026-12-03
+
+### Fixed
+
+- With the DM relay on, `discord_edit_dm`, `discord_edit_dm_embed` and `discord_delete_dm` refuse a relayed message: it carries someone else's name or words, and only `relay_to`'s checks decide who may send for whom.
+- `discord_read_dms` hides the relay's own notices with the relayed messages, since they name the people who wrote through the bot.
+
 ## [2.9.1] - 2026-12-03
 
 ### Fixed
