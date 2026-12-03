@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.9.0] - 2026-12-03
+
+Fork release of `@thangnm93/discord-mcp`, rebuilt on upstream 2.7.0.
+
+### Added
+
+- Everything in upstream 2.6.0 to 2.7.0, notably `attachments` on `discord_send_message`, `discord_reply_message`, `discord_send_embed`, `discord_send_multiple_embeds`, `discord_create_forum_post`, `discord_reply_to_forum` and `discord_send_webhook_message`: up to 10 base64 files, 1 MiB per call.
+
+### Changed
+
+- Private threads, `member_ids` and the thread member tools now come from upstream ([#200](https://github.com/PaSympa/discord-mcp/pull/200)) instead of the fork's own copy.
+- The DM relay is carried over unchanged. Over HTTP, `DISCORD_DM_RELAY_CALLER_HEADER` is read from the request the new MCP SDK hands each tool call.
+
 ## [2.7.0] - 2026-12-01
 
 ### Added
