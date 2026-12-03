@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.9.1] - 2026-12-03
+
+### Fixed
+
+- The DM relay honors `DISCORD_ALLOWED_GUILDS`: `relay_to` must be a member of a listed server, checked before the DM goes out, and every relayed answer is checked again before it is forwarded.
+- When a relayed answer's attachment links spill over several messages and one fails, the parts already sent are recorded as relayed, so `discord_read_dms` keeps them hidden.
+
 ## [2.9.0] - 2026-12-03
 
 Fork release of `@thangnm93/discord-mcp`, rebuilt on upstream 2.7.0.
@@ -12,11 +19,6 @@ Fork release of `@thangnm93/discord-mcp`, rebuilt on upstream 2.7.0.
 
 - Private threads, `member_ids` and the thread member tools now come from upstream ([#200](https://github.com/PaSympa/discord-mcp/pull/200)) instead of the fork's own copy.
 - The DM relay is carried over unchanged. Over HTTP, `DISCORD_DM_RELAY_CALLER_HEADER` is read from the request the new MCP SDK hands each tool call.
-
-### Fixed
-
-- The DM relay honors `DISCORD_ALLOWED_GUILDS`: `relay_to` must be a member of a listed server, checked before the DM goes out, and every relayed answer is checked again before it is forwarded.
-- When a relayed answer's attachment links spill over several messages and one fails, the parts already sent are recorded as relayed, so `discord_read_dms` keeps them hidden.
 
 ## [2.7.0] - 2026-12-01
 
